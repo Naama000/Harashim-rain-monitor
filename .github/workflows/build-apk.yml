@@ -28,7 +28,31 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+- name: Align Java and Kotlin targets
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
 
+          p = Path("app/build.gradle.kts")
+          s = p.read_text()
+          marker = "    defaultConfig {"
+
+          if marker not in s:
+              raise SystemExit("Could not find defaultConfig")
+
+          if "compileOptions" not in s:
+              s = s.replace(marker, """    compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+              defaultConfig {""", 1)
+
+          p.write_text(s)
+          PY
+          
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
