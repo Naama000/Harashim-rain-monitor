@@ -13,6 +13,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Get repository files
@@ -28,7 +29,16 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-          
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Extract Android project
+        run: |
+          mkdir -p project
+          unzip -o HarashimRainMonitor-Android-Project.zip -d project
+          cp -R project/. .
+
       - name: Align Java and Kotlin targets
         run: |
           python3 - <<'PY'
@@ -36,31 +46,25 @@ jobs:
 
           p = Path("app/build.gradle.kts")
           s = p.read_text()
+
           marker = "    defaultConfig {"
-
-          if marker not in s:
-              raise SystemExit("Could not find defaultConfig")
-
-          if "compileOptions" not in s:
-              s = s.replace(marker, """    compileOptions {
+          config = """    compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
                   targetCompatibility = JavaVersion.VERSION_17
               }
               kotlinOptions {
                   jvmTarget = "17"
               }
-              defaultConfig {""", 1)
+          """
+
+          if "compileOptions" not in s:
+              if marker not in s:
+                  raise SystemExit("Could not find defaultConfig")
+              s = s.replace(marker, config + marker, 1)
 
           p.write_text(s)
+          print("Java and Kotlin targets configured for Java 17")
           PY
-          
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-
-      - name: Extract Android project
-        run: |
-          unzip -o HarashimRainMonitor-Android-Project.zip -d /tmp/harashim-project
-          cp -R /tmp/harashim-project/. "$GITHUB_WORKSPACE/"
 
       - name: Build APK
         run: gradle --no-daemon :app:assembleDebug
