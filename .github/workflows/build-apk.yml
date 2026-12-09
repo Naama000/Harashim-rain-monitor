@@ -38,7 +38,24 @@ jobs:
           mkdir -p project
           unzip -o HarashimRainMonitor-Android-Project.zip -d project
           cp -R project/. .
+      - name: Fix singleLine Kotlin error
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
 
+          p = Path("app/src/main/java/il/harashim/rainmonitor/MainActivity.kt")
+          s = p.read_text()
+
+          old = "singleLine = true"
+          new = "setSingleLine(true)"
+
+          if old not in s:
+              raise SystemExit("Expected singleLine code was not found")
+
+          p.write_text(s.replace(old, new, 1))
+          print("Fixed EditText singleLine call")
+          PY
+          
       - name: Align Java and Kotlin targets
         run: |
           python3 - <<'PY'
